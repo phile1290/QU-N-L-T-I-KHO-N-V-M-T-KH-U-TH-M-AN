@@ -1,0 +1,79 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+       return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isSignedIn() { return request.auth != null; }
+
+    function isAdmin() {
+       return isSignedIn() && (
+         request.auth.token.email == 'admin@vaultai.local' || request.auth.token.email == 'thayphithma@vaultai.local' ||
+         (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin')
+       );
+    }
+
+    function isValidUser(data) {
+       return data.keys().hasAll(['username', 'role', 'createdAt']) &&
+              data.username is string && data.username.size() > 0 && data.username.size() <= 100 &&
+              (data.role == 'user' || data.role == 'admin') &&
+              data.createdAt is number &&
+              (data.get('isActive', true) is bool);
+    }
+
+    function isValidEntry(data) {
+       return data.keys().hasAll(['name', 'url', 'category', 'createdAt', 'userId']) &&
+              data.name is string && data.name.size() > 0 && data.name.size() <= 200 &&
+              data.url is string && data.url.size() > 0 && data.url.size() <= 1000 &&
+              data.category is string && data.category.size() > 0 && data.category.size() <= 100 &&
+              data.createdAt is number &&
+              data.userId is string &&
+              (data.get('username', '') is string) && data.get('username', '').size() <= 200 &&
+              (data.get('password', '') is string) && data.get('password', '').size() <= 200 &&
+              (data.get('notes', '') is string) && data.get('notes', '').size() <= 5000 &&
+              (data.get('tags', []) is list) && data.get('tags', []).size() <= 50;
+    }
+
+    function isValidSetting(data) {
+       return data.keys().hasAll(['aiModel', 'theme', 'autoCategorize', 'userId']) &&
+              data.aiModel is string && data.aiModel.size() <= 50 &&
+              data.theme is string && (data.theme == 'light' || data.theme == 'dark') &&
+              data.autoCategorize is bool &&
+              data.userId is string &&
+              (data.get('geminiApiKey', '') is string) && data.get('geminiApiKey', '').size() <= 200;
+    }
+
+    match /users/{userId} {
+      allow read: if isSignedIn() && (userId == request.auth.uid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isSignedIn() && userId == request.auth.uid && isValidUser(incoming()) && incoming().role == ((request.auth.token.email == 'admin@vaultai.local' || request.auth.token.email == 'thayphithma@vaultai.local') ? 'admin' : 'user');
+      allow update: if isSignedIn() && ((isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['username', 'role', 'isActive'])) || (userId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['username']) && incoming().role == existing().role && incoming().isActive == existing().isActive));
+      allow delete: if isAdmin();
+    }
+
+    match /entries/{entryId} {
+      allow get: if isSignedIn() && (resource == null || resource.data.userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isValidId(entryId) && isValidEntry(incoming()) && (incoming().userId == request.auth.uid || isAdmin());
+      allow update: if isSignedIn() && isValidId(entryId) && isValidEntry(incoming()) && (existing().userId == request.auth.uid || isAdmin()) &&
+                    incoming().diff(existing()).affectedKeys().hasOnly(['name', 'url', 'username', 'password', 'category', 'tags', 'notes', 'userId']);
+      allow delete: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    match /settings/{settingId} {
+      allow get: if isSignedIn() && (settingId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isValidId(settingId) && (settingId == request.auth.uid || isAdmin()) && isValidSetting(incoming());
+      allow update: if isSignedIn() && isValidId(settingId) && (settingId == request.auth.uid || isAdmin()) &&
+                    incoming().diff(existing()).affectedKeys().hasOnly(['aiModel', 'theme', 'autoCategorize', 'geminiApiKey', 'userId']);
+      allow delete: if isAdmin();
+    }
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "entities": {
+    "Entry": {
+      "title": "Service Entry",
+      "description": "A saved website entry",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "url": { "type": "string" },
+        "username": { "type": "string" },
+        "password": { "type": "string" },
+        "category": { "type": "string" },
+        "tags": { "type": "array", "items": { "type": "string" } },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "number" },
+        "userId": { "type": "string" }
+      },
+      "required": ["name", "url", "category", "createdAt", "userId"]
+    },
+    "Setting": {
+      "title": "App Setting",
+      "description": "User specific app settings",
+      "type": "object",
+      "properties": {
+        "geminiApiKey": { "type": "string" },
+        "aiModel": { "type": "string" },
+        "theme": { "type": "string", "enum": ["light", "dark"] },
+        "autoCategorize": { "type": "boolean" },
+        "userId": { "type": "string" }
+      },
+      "required": ["aiModel", "theme", "autoCategorize", "userId"]
+    }
+  },
+  "firestore": {
+    "entries/{entryId}": {
+      "schema": { "$ref": "#/entities/Entry" },
+      "description": "User saved entries"
+    },
+    "settings/{settingId}": {
+      "schema": { "$ref": "#/entities/Setting" },
+      "description": "User settings. settingId equals userId."
+    }
+  }
+}

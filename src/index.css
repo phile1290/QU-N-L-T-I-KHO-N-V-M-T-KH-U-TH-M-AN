@@ -1,0 +1,37 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif;
+  --color-primary-50: #eff6ff;
+  --color-primary-100: #dbeafe;
+  --color-primary-500: #3b82f6; /* mapped from 4A90E2 */
+  --color-primary-600: #2563eb;
+  --color-accent-400: #fbbf24;
+  --color-accent-500: #f59e0b;
+}
+
+@layer base {
+  body {
+    @apply font-sans bg-slate-50 text-slate-800 antialiased;
+  }
+  
+  .dark body {
+    @apply bg-slate-900 text-slate-100;
+  }
+}
+
+.gradient-text {
+  @apply bg-clip-text text-transparent bg-gradient-to-r from-[#4A90E2] to-[#FF9500];
+}
+
+.gradient-bg {
+  @apply bg-gradient-to-r from-[#4A90E2] to-[#FF9500];
+}
+
+.glass-card {
+  @apply bg-white/80 backdrop-blur-md border border-slate-200/50 shadow-[0_4px_12px_rgba(0,0,0,0.08)] rounded-2xl;
+}
+.dark .glass-card {
+  @apply bg-slate-800/80 border-slate-700/50 shadow-[0_4px_12px_rgba(0,0,0,0.2)];
+}
+
